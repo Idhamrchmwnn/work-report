@@ -25,10 +25,10 @@
 | Issue | #656 — Implementasi Jadwal Faktur Berulang untuk pelanggan mitra |
 | Status issue | OPEN |
 | Latar belakang | Lanjutan dari 23 Des. Jadwal faktur berulang sudah jalan, lalu dilengkapi agar admin bisa memantau, mengoreksi, dan menagih lebih awal tanpa menunggu job harian |
-| Commit hari ini | `d5cb659e` `save #656` (11:53), `92d9e57a` `save #656` (14:48), `8264c2cd` `resolve #656` (15:34) |
+| Commit hari ini | `d5cb659e` `save #656` (11:53), `92d9e57a` `save #656` (14:48), `a0d6e96a` `resolve #656` (15:34, diperbarui 16:24) |
 | Basis akhir | `b59b8dd1` (master terbaru, #657). Rebase sudah dilakukan |
-| Total #656 (hasil squash) | 64 berkas, +8.529 / −148 |
-| Pull Request | #661 `resolve #656`, OPEN, mergeable |
+| Total #656 (hasil squash) | 64 berkas, +8.783 / −148 |
+| Pull Request | #661 `resolve #656`, OPEN (head `a0d6e96a`) |
 | Status push | `origin/issue-656` sinkron. Salinan sebelum squash disimpan di `backup/issue-656-before-squash` |
 | Spec | `docs/superpowers/specs/2026-12-23-recurring-invoice-design.md` |
 
@@ -131,9 +131,9 @@ Isinya: ringkasan, riwayat, terbitkan sekarang, salin jadwal, tab pelanggan, dan
 - **`invoiceRecurring/utils.js`:** menambah `isEndingSoon` (aturannya sama dengan backend), `canIssueNow`, `buildCopyDefaults`, `summaryCardFilters`, `statusFiltersFromSearch`, dan `historyEntryMeta`.
 - **i18n `id`/`en`:** 58 key baru untuk ringkasan, riwayat, salin, dan terbitkan sekarang.
 
-#### [8264c2cd] - resolve #656 - 24 Des 2026 15:34
+#### [a0d6e96a] - resolve #656 - 24 Des 2026 15:34 (diperbarui 16:24)
 
-Squash ketiga commit `save #656`, rebase ke `b59b8dd1`, lalu PR #661 dibuka. Selain squash, commit ini membawa perbaikan berikut.
+Squash ketiga commit `save #656`, rebase ke `b59b8dd1`, lalu PR #661 dibuka. Commit ini di-amend pukul 16:24 (sebelumnya `8264c2cd`) dan di-push ulang ke PR yang sama. Selain squash, commit ini membawa perbaikan dan penyempurnaan tabel berikut.
 
 #### Rincian per berkas — Backend
 
@@ -146,6 +146,8 @@ Squash ketiga commit `save #656`, rebase ke `b59b8dd1`, lalu PR #661 dibuka. Sel
 - **`services/financeInvoiceRecurring.service.js`**
   - Perbandingan riwayat memakai nilai bawaan item (`discount` 0, `category` `general`) dan mode hari untuk jadwal lama, supaya simpanan tanpa perubahan tidak tercatat.
   - Admin pada riwayat dimuat termasuk yang di-soft-delete. Admin yang sudah tidak ada ditandai `by_unknown` agar tidak terbaca sebagai "Sistem".
+  - Daftar jadwal (`findListRecurringInvoiceForTable`) memuat `area`, `city`, dan `partner` pelanggan, yang dibutuhkan sel standar `CustomerNameCell`.
+  - Daftar jadwal juga membawa `last_invoice` lewat fungsi baru `attachLastInvoices`. Isinya faktur dengan bulan jadwal (`recurring_month`) PALING AKHIR, bukan faktur yang terakhir dibuat (faktur susulan bulan lalu bisa terbit belakangan), dan diambil dengan satu query untuk satu halaman tabel.
 - **`controllers/financeInvoiceRecurring.controller.js`**
   - Respons buat/ubah/ubah status dipersempit menjadi `recurring_invoice_id`, `status`, `next_month`, dan `__v` (`toWriteResponse`), sehingga id admin, item, dan `pid` tidak ikut terkirim.
   - Kode pelanggan pada path maks. 64 karakter.
@@ -164,31 +166,43 @@ Squash ketiga commit `save #656`, rebase ke `b59b8dd1`, lalu PR #661 dibuka. Sel
 - **`invoiceRecurring/detail.jsx` + `utils.js` (`issueNowToast`):** bila faktur bulan itu sudah ada tetapi dibatalkan, yang tampil peringatan, bukan pesan sukses.
 - **`invoiceRecurring/RecurringHistory.jsx` + `utils.js` (`historyActorOf`):** label "Admin tidak dikenal" untuk admin yang datanya sudah hilang.
 - **`invoiceRecurring/CustomerRecurringInvoicesTab.jsx` + `users/customer/profile.jsx`:** tombol buat disembunyikan untuk pelanggan yang sudah dihapus (`readOnly`).
-- **`invoiceRecurring/utils.js`:** fungsi `monthDateOf` yang tidak terpakai dihapus.
+- **`invoiceRecurring/utils.js`:**
+  - Fungsi `monthDateOf` yang tidak terpakai dihapus.
+  - Fungsi baru `lastInvoiceRemark` untuk isi kolom Keterangan: status faktur bulan terakhir, "Belum terbit" beserta bulan mulainya, atau "Tidak ada faktur terbit". Kolom ini tidak pernah berisi "-".
+- **`schema/columns.jsx`:**
+  - Kolom Status dipindah ke paling depan.
+  - Kolom Pelanggan memakai `CustomerNameCell`, dan kolom Mitra memakai `PartnerLink` (bisa difilter teks).
+  - Kolom baru "Keterangan" (`last_invoice`), tanpa urutan dan filter.
+  - Kolom Nama dipindah ke setelah kolom Mitra.
+- **`components/shared/table/rows.jsx`:**
+  - `InvoiceRecurringStatusCell` kini hanya satu badge status. Badge "Menunggu pelunasan" dan "Segera berakhir" dilepas karena sudah tersedia lewat kartu ringkasan, filter, dan kartu bulan.
+  - Cell baru `InvoiceRecurringLastInvoiceCell` untuk kolom Keterangan, memakai badge yang sama dengan kolom Status tabel Faktur.
+- **`invoiceRecurring/detail.jsx`:** nama pelanggan dan mitra di drawer detail menjadi tautan `LinkBadge` ke profilnya. Tautan pelanggan memakai privilege `customerPartner.read`, tautan mitra `partner.read`.
 - **i18n `id`/`en`:**
   - Key baru `issueNowCanceled` dan `history.unknownAdmin`.
+  - Key baru `remarks`, `neverIssued`, dan `issuesFrom`.
   - Teks notifikasi jadwal berakhir diperjelas.
 
 #### Rincian per berkas — Test
 
 - **`test/unit/invoiceRecurringSchedule.test.js`, `invoiceRecurringInput.test.js`:** mode jatuh tempo, akhir bulan WIB, dan validasi `due_mode` serta batas kode pelanggan.
 - **`test/integration/financeInvoiceRecurring.service.test.js`, `financeInvoiceRecurringRun.test.js`:** jatuh tempo akhir bulan, `plan` per bulan, dan jadwal lama tanpa `due_mode`.
-- **`test/integration/financeInvoiceRecurring.extras.test.js`** (baru): ringkasan, `ending_soon`/`is_deferred`, riwayat, pratinjau mode ubah, terbitkan sekarang beserta penolakannya, notifikasi, perpanjangan rentang di tengah penerbitan, susulan bulan terakhir, dan admin terhapus pada riwayat.
+- **`test/integration/financeInvoiceRecurring.extras.test.js`** (baru): ringkasan, `ending_soon`/`is_deferred`, riwayat, pratinjau mode ubah, terbitkan sekarang beserta penolakannya, notifikasi, perpanjangan rentang di tengah penerbitan, susulan bulan terakhir, admin terhapus pada riwayat, data sel pelanggan/mitra di daftar, serta faktur bulan terakhir untuk kolom Keterangan (bulan jadwal paling akhir, jadwal tanpa faktur = `null`).
 - **`test/integration/financeInvoiceRecurring.controller.test.js`:** respons tulis minimal dan batas panjang kode pelanggan.
 - **`test/unit/financeNotificationI18n.test.js`:** key notifikasi baru terdaftar di backend dan frontend.
-- **Frontend `RecurringMonthCards.test.jsx`** (baru) dan **`utils.test.js`:** kartu bulan, gabungan filter kartu, toast terbitkan sekarang, dan pelaku riwayat.
+- **Frontend `RecurringMonthCards.test.jsx`** (baru) dan **`utils.test.js`:** kartu bulan, gabungan filter kartu, toast terbitkan sekarang, pelaku riwayat, dan `lastInvoiceRemark`.
 
 ### 🧪 Hasil Test
 
-Test dijalankan pada `8264c2cd` di worktree sementara.
+Test dijalankan pada `a0d6e96a` di worktree sementara.
 
 | Test | Hasil |
 |---|---|
 | Backend: 9 berkas test faktur berulang, tagihan otomatis, cron settings, dan notifikasi | ✅ lulus |
 | Backend: `i18nKeyCoverage` | ✅ lulus |
 | Backend: `privilegeDictionary` | ⚠️ 1 gagal (`broadband.list`). Sudah gagal di master `b59b8dd1`, bukan dari #656 |
-| Backend total (11 berkas) | 171 lulus, 1 gagal (di atas) |
-| Frontend: `invoiceRecurring/*` + `translations.coverage.test.js` | ✅ 44 lulus |
+| Backend total (11 berkas) | 174 lulus, 1 gagal (di atas) |
+| Frontend: `invoiceRecurring/*` + `translations.coverage.test.js` | ✅ 47 lulus |
 | Frontend: ESLint berkas faktur berulang, `InvoiceDocument`, `profile`, `rows` | ✅ bersih |
 | Cron worker: `repeatPatterns.test.js` | ✅ 2 lulus |
 
@@ -205,6 +219,7 @@ Test dijalankan pada `8264c2cd` di worktree sementara.
 | Jadwal pelanggan hanya terlihat di menu Keuangan | Tab Faktur Berulang di detail pelanggan mitra |
 | Jadwal dijeda otomatis atau berakhir tanpa kabar | Notifikasi web berisi jumlah jadwal, dengan tautan ke daftar yang sudah tersaring |
 | Faktur susulan bulan terakhir membuat paket bulan berjalan tidak tertagih | Faktur susulan tidak dihitung sebagai tagihan bulan berjalan |
+| Tabel jadwal tidak menunjukkan faktur terakhirnya; pelanggan dan mitra berupa teks biasa | Kolom Keterangan berisi status faktur bulan terakhir atau "Belum terbit"; pelanggan dan mitra bisa diklik ke profilnya |
 
 ---
 
@@ -222,6 +237,7 @@ Test dijalankan pada `8264c2cd` di worktree sementara.
 - Menerbitkan faktur bulan berjalan lebih awal, dan menyalin jadwal untuk perpanjangan.
 - Melihat riwayat perubahan jadwal.
 - Membuat dan melihat jadwal langsung dari detail pelanggan mitra.
+- Melihat status faktur bulan terakhir tiap jadwal langsung di tabel (kolom Keterangan), dan membuka profil pelanggan atau mitra dari tabel maupun drawer detail.
 
 ### Bug Fix / Solusi Masalah
 
@@ -257,7 +273,7 @@ Test dijalankan pada `8264c2cd` di worktree sementara.
 
 | Issue | Commit | Status |
 |---|---|---|
-| #656 | `d5cb659e` (save), `92d9e57a` (save), `8264c2cd` (resolve) | Di-squash dan di-rebase ke master, PR #661 OPEN |
+| #656 | `d5cb659e` (save), `92d9e57a` (save), `a0d6e96a` (resolve) | Di-squash dan di-rebase ke master, PR #661 OPEN |
 
 ### ⚠️ Catatan
 
